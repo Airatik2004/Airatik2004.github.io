@@ -216,7 +216,7 @@ let off = OFF.get();
  pos < to;
  pos++) {
  let a = ORDER[pos];
- if ((mask & (1 << ATOM_CODE[a])) != 0)continue;
+ if (excluded.has(ATOM_CODE[a]) || (mask & (1 << ATOM_CODE[a])) != 0)continue;
  let code = ATOM_CODE[a];
  let grouped = code == W_EMPTYRECT || code == W_FINNED || code == W_FINNEDSWORD;
  let b4 = grouped ? cand.slice() : null;
@@ -231,6 +231,7 @@ let off = OFF.get();
  if (!chains || to != ATOMS)return false;
  if ((mask & ((1 << W_RING) | (1 << W_AIC))) != ((1 << W_RING) | (1 << W_AIC)) && altChain(val, cand, st))return true;
  for (let a of POST) {
+ if(excluded.has(ATOM_CODE[a]) && a!=A_MULTI)continue;
  if (a == A_MULTI ? (mask & ((1 << W_CELLFC) | (1 << W_REGIONFC))) == ((1 << W_CELLFC) | (1 << W_REGIONFC)) : (mask & (1 << ATOM_CODE[a])) != 0)continue;
  let se = atom(val, cand, a);
  if (se > 0) {
@@ -513,6 +514,7 @@ let bestRing = MAXINT, bestAic = MAXINT;
  let rec = FIGS.get() != null;
  let offM = OFF.get();
  let ringOk = offM == null || (offM & (1 << W_RING)) == 0, aicOk = offM == null || (offM & (1 << W_AIC)) == 0;
+ if(excluded.has(W_RING))ringOk=false;if(excluded.has(W_AIC))aicOk=false;
  if (!ringOk)bestRing = - 1;
  if (!aicOk)bestAic = - 1;
  let par = newArr(1620, 0), dist = newArr(1620, 0), qu = newArr(1620, 0);
@@ -769,7 +771,14 @@ let r = newArr(Integer.bitCount(mask), 0);
  return r;
 
 }
-function logMove(log, kind, code, se, ur, degree, pv, pc, val, cand) {  }
+function logMove(log, kind, code, se, ur, degree, pv, pc, val, cand) {
+ const removed=[],placed=[];
+ for(let c=0;c<81;c++){
+   if(pv[c]!==val[c])placed.push(c*10+val[c]);
+   if(!val[c])for(let d=1;d<=9;d++)if((pc[c]&~cand[c])&(1<<d))removed.push(c*10+d);
+ }
+ log.add({kind,code,se,degree,pv,pc,removed,placed,figs:[]});
+}
 function walk$5(puzzle, rate, millis, out, log) {
 let R = new Rating();
  if (millis > 0)R.deadline = System.currentTimeMillis() + millis;
@@ -2943,7 +2952,7 @@ function nishioTrace(val0, cand0, net, c, d, off) { return null; }
 function multiChains(val, cand) {
 let off = OFF.get();
  let mask = off == null ? 0 : off;
- let cellOk = (mask & (1 << W_CELLFC)) == 0, regionOk = (mask & (1 << W_REGIONFC)) == 0;
+ let cellOk = !excluded.has(W_CELLFC) && (mask & (1 << W_CELLFC)) == 0, regionOk = !excluded.has(W_REGIONFC) && (mask & (1 << W_REGIONFC)) == 0;
  let best = MAXINT;
  let bestNodes = null;
  let bestNets = null;
@@ -3197,7 +3206,11 @@ let n = 0;
 
 }
 let lastSteps = 0;
+let excluded=new Set();
 window.SX = {
+ explain(puzzle,off=[]){const log=new ArrayList();excluded=new Set(off);
+ try{const r=walk$5(puzzle,true,3500,null,log);return {moves:log.a,done:r.state===0&&log.a.reduce((a,m)=>a+m.placed.length,0)===puzzle.filter(d=>!d).length}}
+ finally{excluded.clear(); FIGS.set(null)}},
   hint: function (values, solution) { return hint(values, solution, null); },
   grade: grade,
   /** SE in tenths (BOUND + the rating so far — out of time); then steps() — key moves (a + 1000·b + 1000000·c). */
@@ -3207,3 +3220,4 @@ window.SX = {
   PEERS: PEERS, UNITS: UNITS, CELL_UNITS: CELL_UNITS, isPeer: isPeer
 };
 })();
+
