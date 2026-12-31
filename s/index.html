@@ -78,13 +78,10 @@
   .btns .pill { height:50px; }
   .card .pill:not(.filled) { background:var(--bg); }
   .two { display:flex; gap:8px; } .two .pill { flex:1; }
-  .lang { font:12px system-ui, sans-serif; color:var(--dim); border:1px solid var(--line); border-radius:8px; padding:3px 7px; }
-  .lang b { color:var(--accent); } .lang span { margin:0 3px; opacity:.6; }
   .head { display:flex; align-items:center; gap:10px; }
   .head img { width:40px; height:40px; border-radius:11px; }
   .head h2 { flex:1; }
   .head.c { position:relative; justify-content:center; } .head.c h2 { flex:none; }
-  .head.c .lang { position:absolute; right:0; top:50%; transform:translateY(-50%); }   /* the title stays in the very middle */
   .note { text-align:center; font-size:12px; color:var(--dim); margin-top:8px; }
   .plates { width:100%; max-width:400px; margin-top:14px; display:flex; gap:8px; } .plates .pill { height:50px; flex:1; font-size:14.5px; }
   #start { padding:4px 10px 10px; }
@@ -103,7 +100,7 @@
 <script>
 (function () {
 'use strict';
-var APK = 'https://airatik2004.github.io/sudoky.apk';
+var APK = 'https://airatik2004.github.io/sudoky.apk?v=220';
 var RUSTORE = 'https://www.rustore.ru/catalog/app/ru.sudoky';
 var ANDROID = /Android/i.test(navigator.userAgent);
 var $ = function (id) { return document.getElementById(id); };
@@ -203,7 +200,7 @@ if("serviceWorker" in navigator){
  const sw=navigator.serviceWorker;
  sw.register("./sw.js",{updateViaCache:'none'}).catch(()=>{});
 }
-const studio=Studio({lang,t,decode,esc,fmt});
+const studio=Studio({lang,t,TX,decode,esc,fmt});
 function decode(c) {
   var t2 = c.indexOf('~'), res = null;
   if (t2 > 0) { res = c.slice(t2 + 1).split('.').map(Number); c = c.slice(0, t2); }
@@ -341,7 +338,7 @@ function eraseFull(c) {
 var app = $('app');
 app.innerHTML = '<div id="tip"></div>' +
   '<div class="top"><div class="b"><button class="pill" id="bMenu"></button></div><div class="mid"><div id="lvl"></div><div id="timer">00:00</div><div id="errs"></div></div>' +
-  '<div class="b r"><button class="pill" id="bNew"></button></div></div>' +
+  '<div class="b r"><button class="pill" id="bNew"></button></div>' + studio.languageButton() + '</div>' +
   '<div class="row2"><div class="b"><button class="pill" id="bPause"></button></div><div class="w"><button class="pill acc" id="bWrite"></button></div>' +
   '<div class="h"><button class="pill" id="bHint"></button></div></div>' +
   '<div id="boardWrap"><canvas id="board"></canvas></div><div id="banner"></div>' +
@@ -365,12 +362,12 @@ for (var k0 = 1; k0 <= 3; k0++) (function (kk) {
   $('tabs').appendChild(b); tabs[m] = b;
 });
 hold($('bMenu'), function(){save();location.replace('/s/')}, null);
-hold($('bNew'), function(){save();confirmBox(lang==='ru'?'Новая игра? Партия останется в разделе «В процессе».':'New game? This puzzle will stay under In progress.',function(){studio.newGame(restartGame)},t.newGame)}, null);
+hold($('bNew'), function(){save();confirmBox(()=>lang==='ru'?'Новая игра? Партия останется в разделе «В процессе».':'New game? This puzzle will stay under In progress.',function(){studio.newGame(restartGame)},()=>t.newGame)}, null);
 hold($('bPause'), function () { showPause(); }, null);
 hold($('bHint'), onHint, null);
 hold($('bWrite'), function () {
   var n = writeAllCount(); if (!n || g.status) return;
-  confirmBox(f(t.confirmWrite, n), function () { clearHint(); var e = writeAll(); if (e) vib(40); if (g.status) { onWon(); return; } afterChange(); });
+  confirmBox(()=>f(t.confirmWrite, n), function () { clearHint(); var e = writeAll(); if (e) vib(40); if (g.status) { onWon(); return; } afterChange(); });
 }, null);
 function undo1() { if (!g.status && undoS.length) { redoS.push(snap()); applyUi(restore(undoS.pop())); vib(8); afterChange(); } }
 function redo1() { if (!g.status && redoS.length) { undoS.push(snap()); applyUi(restore(redoS.pop())); vib(8); afterChange(); } }
@@ -1006,10 +1003,13 @@ function infoRows() {
   }
   return '<div class="box">' + r + '</div>';
 }
-function langBtn() { return '<button class="lang" data-lang><b>' + lang.toUpperCase() + '</b><span>/</span>' + t.other + '</button>'; }
-function wireLang(root, redraw) { var b = root.querySelector('[data-lang]'); if (b) b.onclick = function () { lang = lang === 'ru' ? 'en' : 'ru'; t = TX[lang];localStorage.lang=lang;
-  try { var u = new URL(location.href); u.searchParams.set('lang', lang); history.replaceState(null, '', u.pathname + u.search); } catch (e) { }
-  staticTexts(); refresh(); updateLevelLine(); redraw(); }; }
+studio.onLanguage(function(value){
+  lang=value; t=TX[lang];
+  app.querySelector('.top .locale').outerHTML=studio.languageButton();
+  staticTexts(); refresh(); updateLevelLine();
+  for (const layer of app.querySelectorAll('#start,.ov')) layer.redraw?.();
+  resize();
+});
 function showStart() {
   var st = document.createElement('div'); st.id = 'start';
   var draw1 = function () {
@@ -1017,7 +1017,7 @@ function showStart() {
     var meta = levelName() + (SE > 0 ? ' · SE <b>' + seText(SE) + '</b>' + (DEN > 0 ? ' (' + stepsText(DEN) + ')' : '') : '');
     if (g.chMs >= 0) meta += '<br>' + f(t.chFriend, '<b>' + fmt(g.chMs) + '</b>', g.chErr, g.chHints, fname());
     st.innerHTML = '<div class="card" style="padding:12px 14px 10px"><div class="head"><img src="/icon.png" alt="" style="width:32px;height:32px;border-radius:9px"><h2 style="font-size:18px">' +
-      (g.chMs >= 0 ? t.titleChallenge : t.titleShared) + '</h2>' + langBtn() + '</div>' +
+      (g.chMs >= 0 ? t.titleChallenge : t.titleShared) + '</h2>' + '</div>' +
       '<div class="info" style="margin-top:6px;font-size:13.5px">' + meta + '</div>' + (/[?&]noapp=1/.test(q) ? '<div class="note">' + t.noapp + '</div>' : '') +
       '<div class="btns" style="margin-top:10px;gap:6px"><button class="pill filled" id="sPlay" style="height:46px">' + (saved ? f(t.contHere, fmt(g.elapsed)) : t.playHere) + '</button>' +
       '<button class="pill acc" id="sOpen" style="height:44px">' + t.open + '</button>' +
@@ -1026,7 +1026,7 @@ function showStart() {
     studio.actions($('sPlay').closest('.card'), D,g);
     $('sPlay').onclick = function () { st.remove(); app.classList.remove('starting'); started = true; startClock(); save(); refresh(); resize(); };
     $('sOpen').onclick = openInGame; $('sApk').onclick = apk; $('sRu').onclick = rustore;
-    wireLang(st, draw1);
+    st.redraw=draw1;
     resize();
   };
   // the card stands under the board in place of the controls (they come once the game starts)
@@ -1039,17 +1039,17 @@ function showPause() {
   var o = document.createElement('div'); o.className = 'ov pause';
   var draw1 = function () {
     var ch = g.chMs >= 0 ? '<div class="info" style="color:var(--text);font-weight:600;margin-top:6px">' + f(t.chFriend, fmt(g.chMs), g.chErr, g.chHints, fname()) + '</div>' : '';
-    o.innerHTML = '<div class="card" style="border:1.5px solid var(--line)"><div class="head c"><h2 style="text-align:center;font-size:30px">' + t.pauseTitle + '</h2>' + langBtn() + '</div>' +
+    o.innerHTML = '<div class="card" style="border:1.5px solid var(--line)"><div class="head c"><h2 style="text-align:center;font-size:30px">' + t.pauseTitle + '</h2>' + '<button class="heart"></button></div>' +
       '<div class="info" style="margin-top:4px">' + levelName() + ' · ' + fmt(g.elapsed) + '</div>' + (SE > 0 ? '<div class="info">' + f(t.seLine, seText(SE)) + '</div>' : '') + ch +
       '<div class="btns" style="margin-top:18px"><button class="pill filled" id="pRes">' + t.resume + '</button><button class="pill acc" id="pAgain" style="margin-top:8px">' + t.again + '</button></div></div>' +
       '<div class="plates"><button class="pill" id="pApk">' + t.apk + '</button><button class="pill" id="pRu">' + t.rustore + '</button></div>' +
       '<div class="plates" style="margin-top:8px"><button class="pill acc" id="pApp">' + t.playApp + '</button></div>';
 
     $('pRes').onclick = function () { o.remove(); paused = false; startClock(); refresh(); };
-    $('pAgain').onclick = function () { confirmBox(t.againQ, function () { o.remove(); restartGame(); }, t.againYes); };
+    $('pAgain').onclick = function () { confirmBox(()=>t.againQ, function () { o.remove(); restartGame(); }, ()=>t.againYes); };
     studio.actions($('pRes').closest('.card'), D,g,restartGame);
   };
-  app.appendChild(o); draw1();
+  o.redraw=draw1; app.appendChild(o); draw1();
 }
 function onWon() {
   stopClock(); clearHint(); refresh(); save(); studio.finish(D,g,SE,DEN);
@@ -1061,7 +1061,7 @@ function onWon() {
       var verdict = diff < 0 ? f(t.faster, fmt(-diff * 1000)) : diff > 0 ? f(t.slower, fmt(diff * 1000), fname()) : t.tie;
       ch = '<div class="info" style="color:' + (diff <= 0 ? 'var(--ok)' : 'var(--text)') + ';font-weight:600;margin-top:8px">' + f(t.chFriend, fmt(g.chMs), g.chErr, g.chHints, fname()) + '<br>' + verdict + '</div>';
     }
-    o.innerHTML = '<div class="card"><div class="head c"><h2 style="text-align:center;font-size:32px;color:var(--accent)">' + t.solved + '</h2>' + langBtn() + '</div>' +
+    o.innerHTML = '<div class="card"><div class="head c"><h2 style="text-align:center;font-size:32px;color:var(--accent)">' + t.solved + '</h2>' + '<button class="heart"></button></div>' +
       '<div class="info" style="color:var(--text);font-size:17px;margin-top:6px">' + levelName() + ' · ' + fmt(g.elapsed) + '</div>' +
       '<div class="info">' + f(t.counts, g.errors, g.hints) + (SE > 0 ? '<br>' + f(t.seLine, seText(SE)) : '') + '</div>' + ch +
       '<div class="btns"><button class="pill filled" id="wOpen">' + t.open + '</button><div class="two"><button class="pill" id="wApk">' + t.apk + '</button>' +
@@ -1069,7 +1069,7 @@ function onWon() {
     studio.actions($('wOpen').closest('.card'), D,g,function(){o.remove();restartGame()});
 
   };
-  app.appendChild(o); draw1();
+  o.redraw=draw1; app.appendChild(o); draw1();
 }
 var confirmEl = null;
 /** The same puzzle from the start (pause → «Начать заново»). */
@@ -1082,9 +1082,11 @@ function restartGame() {
 }
 function confirmBox(msg, yes, yesLabel) {
   var o = document.createElement('div'); o.className = 'ov win';
-  o.innerHTML = '<div class="card"><div style="font-weight:600;font-size:16px">' + msg + '</div><div class="two" style="margin-top:14px"><button class="pill" id="cNo">' + t.cancel +
-    '</button><button class="pill filled" id="cYes">' + (yesLabel || t.yes) + '</button></div></div>';
-  app.appendChild(o); $('cNo').onclick = function () { o.remove(); }; $('cYes').onclick = function () { o.remove(); yes(); };
+  o.redraw=function(){
+  o.innerHTML = '<div class="card"><div style="font-weight:600;font-size:16px">' + msg() + '</div><div class="two" style="margin-top:14px"><button class="pill" id="cNo">' + t.cancel +
+    '</button><button class="pill filled" id="cYes">' + (yesLabel ? yesLabel() : t.yes) + '</button></div></div>';
+  $('cNo').onclick = function () { o.remove(); }; $('cYes').onclick = function () { o.remove(); yes(); };
+  }; app.appendChild(o); o.redraw();
 }
 function staticTexts() {
   document.documentElement.lang = lang; document.title = studio.local ? levelName()+' · Sudoky' : (g.chMs >= 0 ? t.titleChallenge : t.titleShared) + ' · ' + (lang === 'ru' ? 'Судоку' : 'Sudoky');

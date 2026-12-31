@@ -30,8 +30,8 @@ body,button,input,select{font-family:inherit}
 .hub h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:24px 4px 8px}
 .hub details{background:var(--surface);border-radius:16px;margin:6px 0;padding:6px}
 .hub details article{padding:0 10px}
-.tabs{display:flex;gap:4px;background:var(--surface);padding:4px;border-radius:24px}
-.tabs button{flex:1;border:none;border-radius:22px}
+.hub .tabs{height:auto;display:flex;gap:4px;background:var(--surface);padding:4px;border-radius:24px}
+.hub .tabs button{flex:1;border:none;border-radius:22px}
 #app.start{padding:0;isolation:isolate}
 .start main{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:46px 16px 36px}
 .start h1{flex:none;font-size:40px;line-height:56px;text-align:center;letter-spacing:0}
@@ -77,11 +77,62 @@ dialog::backdrop{background:#0009}
 #app dialog .line>*{min-width:0}
 #app dialog #nick{flex:3}
 #app dialog .line button{margin:0;font-size:14px}
-#version{text-align:center;margin:24px 0 12px;padding:24px;scroll-margin-top:84px}
-#version img{border-radius:16px}
-#version h2{margin:6px 0}
-#version strong{font-size:18px;color:var(--accent)}
-.hub a.download,.hub a.check{display:block;text-align:center;background:var(--accent);color:white;border-radius:26px;border:0;margin:12px 0 8px;padding:14px;font-weight:bold}
-.installed{color:var(--dim);font-size:13px;padding-top:8px}
-.hub a.check{background:var(--bg);color:var(--accent);font-size:15px;margin:6px 0}
-.hub details{scroll-margin-top:74px}
+#app button.locale,#app dialog button.locale{
+ display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;
+ width:64px;height:40px;border:0;border-radius:22px;background:var(--surface);
+ font:bold 12px/1 Roboto,Arial,sans-serif;color:var(--dim);padding:0;margin:0
+}
+.locale span+span{border-left:1px solid var(--line);padding-left:5px}
+html[lang="ru"] .locale [lang="ru"],html[lang="en"] .locale [lang="en"]{color:var(--accent)}
+#app button.locale:active{background:var(--soft)}
+#app .start .locale,.start main>.locale{position:absolute;top:14px;right:12px}
+.start .help{right:84px}
+#app dialog button.locale{display:flex;background:var(--bg);margin:0 0 6px auto}
+.hub header{gap:10px}
+.hub header h1{min-width:0;overflow-wrap:anywhere;font-size:24px}
+.hub header .back{flex:none;width:94px;font-size:15px;font-weight:bold}
+.hub header:has(.person){gap:6px}
+.hub header:has(.person) h1{font-size:clamp(17px,5.2vw,23px)}
+#app .top .locale{z-index:15}
+#app:has(.ov) .top .locale{position:absolute;right:8px;top:8px}
+#app .ov{padding-top:52px}
+#app .ov .card{margin-block:auto}
+.top .b{width:78px}.top .b.r{width:100px}.top .pill{font-size:14px}
+#errs{font-size:11px;white-space:normal}
+@media(max-width:399px){
+ .hub header{gap:8px}
+ .hub header:has(.person) .back{width:74px}
+ .hub header .person{width:34px}
+ .hub header h1{font-size:21px}
+ .top{padding-inline:5px;gap:3px}
+ .top .b{width:65px}.top .b.r{width:88px}
+ .top .pill{font-size:13px;padding:0 3px}
+ #app .top button.locale{width:54px;font-size:11px}
+}
+@media(max-width:350px){
+ .hub header .back{width:72px}
+ .hub header h1{font-size:19px}
+ .hub header:has(.person){padding-inline:8px;gap:3px}
+ .hub header:has(.person) h1{font-size:16px}
+}
+#app.guide{padding-bottom:32px}
+.guide header{margin-bottom:0;padding:10px 19px;gap:14px}
+.guide header .back{width:94px;height:40px}
+.guide header h1{font-size:24px}
+.guide main{display:flow-root}
+.guide h3{margin:22px 6px 4px;line-height:19px;font-size:12px}
+.guide details{border:0;margin:8px 0 0;padding:0;border-radius:16px;scroll-margin-top:70px}
+.guide summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:58px;padding:14px 16px;list-style:none;font-size:17px;line-height:1.32;font-weight:bold}
+.guide summary::-webkit-details-marker{display:none}
+.guide summary:after{content:'›';color:var(--accent);font-size:22px;font-weight:bold;line-height:1}
+.guide details[open]>summary:after{transform:rotate(90deg)}
+.guide details article{margin:0;padding:0 16px 14px}
+#version{text-align:center;color:var(--dim);scroll-margin-top:68px}
+#version p{font:400 14px/21px Roboto,Arial,sans-serif;color:var(--dim);opacity:1;padding:22px 12px 0;margin:0 0 12px;overflow-wrap:anywhere}
+#version>a,.hub .downloads a{display:flex;justify-content:center;align-items:center;border:none;border-radius:30px;min-height:48px;margin:0 3px;font-size:15px;font-weight:bold;color:var(--accent);padding:0 8px}
+#version .contact{color:var(--text)}
+.downloads{display:flex;gap:6px;margin:12px 0 0}
+.hub .downloads a{flex:1;background:transparent}
+.hub .downloads a:hover,#version>a:active{background:var(--soft)}
+.version-text,.installed{font-size:13px;line-height:20px;color:var(--dim);padding-top:18px;text-align:center}
+@media(max-width:355px){.guide header{gap:8px;padding-inline:14px}.guide header .back{width:76px}.guide header h1{font-size:21px}}

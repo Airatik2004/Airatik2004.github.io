@@ -1,12 +1,15 @@
 'use strict';
-function Studio({lang,t,decode,esc,fmt}){
+function Studio({lang,t,TX,decode,esc,fmt}){
 const L=(r,e)=>lang==='ru'?r:e, $=id=>document.getElementById(id), root=$('app'), S=localStorage,
 q=new URLSearchParams(location.search),local=q.has('play'),own=q.has('own'),
-levels=t.levels.slice(0,7),name=L('Судоку','Sudoky'),menu=L('Меню','Menu'),play=L('Играть','Play'),fav=L('Избранное','Favorites'),stats=L('Статистика','Statistics'),help=L('Справка','Guide'),custom=L('Конструктор','Constructor'),training=L('Тренировка','Practice'),prefs=L('Профиль','Profile'),share=L('Поделиться','Share'),next=L('Дальше','Next'),
+
 read=(k,d)=>JSON.parse(S.getItem('sdk.'+k)||'null')??d,write=(k,v)=>S.setItem('sdk.'+k,JSON.stringify(v)),
 historyList=read('games',[]),stars=read('stars',[]),pick=a=>a[Math.floor(Math.random()*a.length)],digits='123456789'.split('').map(Number),zero=()=>Array(81).fill(0),
 data={},load=async k=>data[k]??=await fetch(k+'.json').then(r=>r.json()),join=a=>a.join(''),row=(...a)=>'<div class="line">'+join(a)+'</div>',items=a=>'<div class="items">'+join(a)+'</div>',
 day=ms=>new Date(ms).toLocaleDateString('sv-SE'),medal=g=>g.h?(g.e?'':'🥉'):(g.e?'🥈':'🥇');
+let levels,name,menu,play,fav,stats,help,custom,training,prefs,share,next;
+function labels(){levels=t.levels.slice(0,7),name=L('Судоку','Sudoky'),menu=L('Меню','Menu'),play=L('Играть','Play'),fav=L('Избранное','Favorites'),stats=L('Статистика','Statistics'),help=L('Справка','Guide'),custom=L('Конструктор','Constructor'),training=L('Тренировка','Practice'),prefs=L('Профиль','Profile'),share=L('Поделиться','Share'),next=L('Дальше','Next');}
+labels();
 if(S.theme==='dark'||S.theme==='light'){
  let dark=S.theme==='dark';
  Object.entries(dark?{bg:'#111219',surface:'#1B1D27',text:'#E8EAF2',accent:'#8193FF',soft:'#2A2F52',line:'#2A2D3B',dim:'#7C8196',gold:'#F2C14E',ok:'#5BD394',error:'#FF6B6B'}:{bg:'#F3F4F9',surface:'#fff',text:'#1B1D29',accent:'#3D5AFE',soft:'#E3E8FF',line:'#E1E4EE',dim:'#8A8FA3',gold:'#D4A017',ok:'#2E9E62',error:'#E53935'}).forEach(([k,v])=>document.documentElement.style.setProperty('--'+k,v))
@@ -14,11 +17,55 @@ if(S.theme==='dark'||S.theme==='light'){
 document.documentElement.dataset.mode=S.theme||(window.matchMedia?.('(prefers-color-scheme: dark)').matches?'dark':'light');
 let callbacks=[],worker,book,pictures,lessons;
 const btn=(text,fn,cls='')=>'<button class="'+cls+'" data-action="'+(callbacks.push(fn)-1)+'">'+text+'</button>';
-root.addEventListener('click',e=>{let b=e.target.closest('[data-action]');if(b)callbacks[b.dataset.action]?.()});
-const changeLang=()=>{S.lang=lang==='ru'?'en':'ru';location.href='/s/?lang='+S.lang};
+root.addEventListener('click',e=>{
+ const b=e.target.closest('[data-action]');
+ if(b)callbacks[b.dataset.action]?.();
+ else if(e.target.closest('[data-locale]'))changeLang()
+});
+function languageButton(){
+ return '<button type="button" class="locale" data-locale aria-label="'+L('Switch to English','Переключить на русский')+'"><span lang="ru">RU</span><span lang="en">EN</span></button>'
+}
+let translateView,translateGame,busy=false,translating=false;
+async function changeLang(){
+ if(busy)return;
+ busy=true;
+ const nextLang=L('en','ru');
+ try{
+ const view=translateView,content=$('content'),dialog=root.querySelector('dialog[open]');
+ const dictionary=book?await load(nextLang):null;
+ if(content!==$('content')||dialog!==root.querySelector('dialog[open]')||view!==translateView)return;
+ const generating=!!$('progress')?.textContent&&worker;
+ const y=scrollY,end=document.documentElement.scrollHeight-innerHeight-y<3&&y>0;
+ const details=[...root.querySelectorAll('details')],open=details.map(d=>d.open);
+ const anchor=details.find(d=>d.id&&d.getBoundingClientRect().bottom>68);
+ const top=anchor?.getBoundingClientRect().top,dialogY=dialog?.scrollTop;
+ const fields=[...root.querySelectorAll('input,select')].map(el=>[el.id,el.value,el.checked]);
+ lang=nextLang;t=TX[lang];labels();S.lang=lang;document.documentElement.lang=lang;
+ if(dictionary)book=dictionary;
+ const u=new URL(location.href);
+ if(u.searchParams.has('lang')){u.searchParams.set('lang',lang);history.replaceState(history.state,'',u)}
+ translating=true;
+ if(view)await view();else translateGame(lang);
+ if(dialog?.reopen){dialog.remove();dialog.reopen()}
+ root.querySelectorAll('details').forEach((d,i)=>{if(i<open.length)d.open=open[i]});
+ root.querySelectorAll('input,select').forEach((el,i)=>{
+ const field=fields[i];if(!field||el.id!==field[0])return;
+ if(el.type==='checkbox')el.checked=field[2];else el.value=field[1]
+ });
+ if($('filter'))$('filter').onchange();
+ if(generating&&$('progress'))$('progress').textContent=L('Подбираю судоку…','Generating…');
+ if(dialog)root.querySelector('dialog[open]')?.scrollTo(0,dialogY);
+ const restored=anchor&&$(anchor.id);
+ scrollTo(0,end?document.documentElement.scrollHeight:restored?scrollY+restored.getBoundingClientRect().top-top:y);
+ }catch(err){console.error(err);alert(L('Не удалось переключить язык.','Could not switch language.'))}
+ finally{translating=false;busy=false}
+}
+
 let goBack;
-function page(title,back=home){
- worker?.terminate();callbacks=[];root.className='hub';document.title=title;document.documentElement.lang=lang;
+function page(title,back=home,render=home){
+ translateView=render;
+ if(!translating)worker?.terminate();
+ callbacks=[];root.className='hub';document.title=title;document.documentElement.lang=lang;
  goBack=back;
  if(back&&!history.state?.screen){
  const anchor=location.href;
@@ -27,13 +74,13 @@ function page(title,back=home){
  }
  if(!back&&(history.state?.screen||location.hash==='#version'||location.search.includes('page=version')))history.replaceState(null,'','/s/');
  const profile='<svg viewBox="0 0 24 24" aria-label="'+prefs+'" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg>';
- root.innerHTML=(back?'<header>'+btn(L('‹ Назад','‹ Back'),back,'back')+'<h1>'+title+'</h1>'+(title===stats?btn(profile,settings,'person'):'')+'</header>':'')+'<main id="content"></main>';scrollTo(0,0)
+ root.innerHTML=(back?'<header>'+btn(L('‹ Назад','‹ Back'),back,'back')+'<h1>'+title+'</h1>'+(title===stats?btn(profile,settings,'person') :'')+languageButton()+'</header>':'')+'<main id="content"></main>';scrollTo(0,0)
 }
 addEventListener('popstate',()=>{if(root.querySelector('dialog[open]')){root.querySelector('dialog').close();if(goBack)history.pushState({screen:true},'')}else if(goBack)goBack()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&goBack&&!root.querySelector('dialog[open]'))goBack()});
-function modal(title,content,cancel=true){
+function modal(title,content,cancel=true,reopen){
  const dialog=document.createElement('dialog');
- dialog.innerHTML='<h2>'+title+'</h2>'+content+(cancel?btn(t.cancel,()=>dialog.close(),'cancel'):'');
+ dialog.reopen=reopen;dialog.innerHTML=(reopen?languageButton():'')+'<h2>'+title+'</h2>'+content+(cancel?btn(t.cancel,()=>dialog.close(),'cancel'):'');
  dialog.onclose=()=>{if(dialog.isConnected)worker?.terminate();dialog.remove()};
  dialog.onclick=e=>{if(cancel&&e.target===dialog)dialog.close()};if(!cancel)dialog.oncancel=e=>e.preventDefault();
  root.append(dialog);dialog.showModal()
@@ -48,8 +95,8 @@ function track(d,g,se,den){write(d.plain,{date:Date.now(),own:own||read(d.plain,
 function finish(d,g,se,den){historyList.splice(0,historyList.length,...HistoryIO.merge(read('games',[]),[{c:d.plain,l:g.level,t:Math.floor(g.elapsed),e:g.errors,h:g.hints,date:Date.now(),se,den,own:read(d.plain,{}).own}]));write('games',historyList)}
 function actions(card,d,g,restart){
  if(restart){
- const heart=card.querySelector('.lang'),box=card.querySelector('.btns');
- heart.className='heart';heart.removeAttribute('data-lang');heart.title=fav;
+ const heart=card.querySelector('.heart'),box=card.querySelector('.btns');
+ heart.title=fav;
  const updateHeart=()=>heart.textContent=stars.includes(d.plain)?'♥':'♡';
  heart.onclick=()=>{toggle(d.plain);updateHeart()};updateHeart();
  const add=(label,fn,style='')=>{let b=document.createElement('button');b.className='pill '+style;b.textContent=label;b.onclick=fn;box.append(b)};
@@ -98,33 +145,35 @@ function mark(i,short=false){
 function home(){
  page(name,null);let last=pending()[0],ownName=L('Своё судоку','Your own sudoku');
  root.className='hub start'+(last?' saved':'');
- const choose=i=>{
- if(!last)return generate({level:i});
- modal(L('Начать новую игру?','Start a new game?'),'<p>'+L('Текущая партия останется в избранном в разделе «В процессе».','Find the current game under In progress in Favorites.')+'</p>'+btn(t.newGame,()=>generate({level:i}),'primary'))
+ const choose=i=>last?confirmLevel(i):generate({level:i});
+ function confirmLevel(i){
+ modal(L('Начать новую игру?','Start a new game?'),'<p>'+L('Текущая партия останется в избранном в разделе «В процессе».','Find the current game under In progress in Favorites.')+'</p>'+btn(t.newGame,()=>generate({level:i}),'primary'),true,()=>confirmLevel(i))
  };
- $('content').innerHTML='<div class="decor">'+backdrop()+'</div>'+btn('◷',statistics,'corner clock')+btn('i',guide,'corner help')+
+ $('content').innerHTML='<div class="decor">'+backdrop()+'</div>'+btn('◷',statistics,'corner clock')+btn('i',guide,'corner help')+languageButton()+
  '<h1>'+name+'</h1><div class="sub">'+L('Классические правила<br>Ошибки считаются, но игра продолжается','Classic rules<br>Mistakes are counted, but the game goes on')+'</div><div class="spacer"></div>'+
  (last?btn(L('Продолжить','Continue')+'<span>'+(read(last,{}).own?L('Своё · ','Custom · '):'')+t.levels[decode(last).level]+' · '+fmt(JSON.parse(S['sudoky:'+last]).t)+'</span>',()=>launch(last,read(last,{}).own),'level primary')+'<div class="new">'+t.newGame+'</div>':'')+
  join(levels.map((l,i)=>btn(l+mark(i),()=>choose(i),'level')))+'<div id="progress" role="status"></div><div class="spacer"></div>'+
- btn('✎　'+ownName,()=>modal(ownName,btn('♥　'+fav,library)+btn('⚒　'+custom,()=>editor())),'level')
+ btn('✎　'+ownName,ownMenu,'level')
 }
+function ownMenu(){modal(L('Своё судоку','Your own sudoku'),btn('♥　'+fav,library)+btn('⚒　'+custom,()=>editor()),true,ownMenu)}
 function newGame(same){
  modal(L('Уровень сложности','Difficulty'),(same?btn(L('↻  Эту же судоку заново','↻  Restart this puzzle'),()=>{root.querySelector('dialog').close();same()},'cancel'):'')+
- join(levels.map((l,i)=>btn(l+mark(i,true),()=>generate({level:i}),'level')))+'<div id="progress"></div>')
+ join(levels.map((l,i)=>btn(l+mark(i,true),()=>generate({level:i}),'level')))+'<div id="progress"></div>',true,()=>newGame(same))
 }
 function generate(config){
  worker?.terminate();worker=new Worker('generate.js');$('progress').textContent=L('Подбираю судоку…','Generating…');
  worker.onmessage=({data:a})=>{
+ worker.terminate();worker=null;
  if(!a){$('progress').textContent=L('Не найдено. Измените условия.','No match. Change criteria.');return}
  if(config.level!=null)launch(encode(a,config.level));else{update(a);$('progress').textContent=L('Ближайший найденный вариант','Closest match found')}
  };worker.onerror=()=>{$('progress').textContent=L('Ошибка генерации','Generation failed')};worker.postMessage(config)
 }
 function record(c,x,back){
- const a=decode(c).cells;page(levels[decode(c).level]||name,back);
+ const a=decode(c).cells;page(levels[decode(c).level]||name,back,()=>record(c,x,back));
  $('content').innerHTML=grid(a)+ (x?summary(x):'')+row(btn(play,()=>launch(c),'primary'),btn(share,()=>send(c,x)),btn(stars.includes(c)?'♥':'♡',()=>{toggle(c);record(c,x,back)}))+row(btn(custom,()=>editor(a)),btn(L('По шагам','Steps'),()=>steps(a,()=>record(c,x,back))))+(x?row(btn(L('Удалить из истории','Delete from history'),()=>deleteEntries([x]))):'')
 }
 function library(){
- page(fav);let p=pending(),list=arr=>items(arr.map(c=>btn((levels[decode(c).level]||name)+' · '+c.slice(2,10)+(p.includes(c)?' · '+fmt(JSON.parse(S['sudoky:'+c]).t):''),()=>record(c,null,library))));
+ page(fav,home,library);let p=pending(),list=arr=>items(arr.map(c=>btn((levels[decode(c).level]||name)+' · '+c.slice(2,10)+(p.includes(c)?' · '+fmt(JSON.parse(S['sudoky:'+c]).t):''),()=>record(c,null,library))));
  $('content').innerHTML=list(stars)+'<h2>'+L('В процессе','In progress')+'</h2>'+list(p)+(!stars.length&&!p.length?L('Пока пусто','Nothing here yet'):'')
 }
 function densityOf(n){return n<0?-1:n%1000+Math.floor(n/1000)%1000+Math.floor(n/1e6)}
@@ -142,11 +191,11 @@ function deleteEntries(rows,all=false){
  let next=base.filter(x=>!ids.has(HistoryIO.id(x))||retained.has(HistoryIO.id(x)));
  undoHistory=base;write('games',next);historyList.splice(0,historyList.length,...next);statistics()
  }
- if(all)modal(L('Очистить историю?','Clear history?'),btn(L('Оставить рекорды','Keep records'),()=>apply(true))+btn(L('Удалить вместе с рекордами','Delete including records'),()=>apply(false)));
- else modal(L('Удалить партию из истории?','Delete game from history?'),btn(L('Удалить','Delete'),()=>apply(false)))
+ if(all)modal(L('Очистить историю?','Clear history?'),btn(L('Оставить рекорды','Keep records'),()=>apply(true))+btn(L('Удалить вместе с рекордами','Delete including records'),()=>apply(false)),true,()=>deleteEntries(rows,all));
+ else modal(L('Удалить партию из истории?','Delete game from history?'),btn(L('Удалить','Delete'),()=>apply(false)),true,()=>deleteEntries(rows,all))
 }
-function statistics(){
- page(stats);const opt=a=>join(a.map((v,i)=>'<option value="'+i+'">'+v+'</option>'));
+function statistics(initialOwn=false){
+ page(stats,home,()=>statistics(userGames));const opt=a=>join(a.map((v,i)=>'<option value="'+i+'">'+v+'</option>'));
  $('content').innerHTML='<div class="tabs">'+btn(stats,()=>tab(false),'primary')+btn(L('Свои','Custom'),()=>tab(true))+'</div>'+row('<select id="filter">'+opt([L('Все уровни','All levels'),...levels])+'</select>','<select id="quality">'+opt([L('Все партии','All games'),L('Без ошибок','No errors'),L('Без подсказок','No hints'),L('Чисто','Perfect')])+'</select>')+(undoHistory?btn(L('↶  Вернуть всё как было','↶  Undo changes'),()=>{
  let merged=HistoryIO.merge(read('games',[]),undoHistory);write('games',merged);historyList.splice(0,historyList.length,...merged);undoHistory=null;statistics()
  }):'')+'<details><summary>'+L('Фильтры','Filters')+'</summary>'+row('<input id="from" type="date">','<input id="to" type="date">')+row('<input id="low" type="number" placeholder="SE min" step=".1">','<input id="high" type="number" placeholder="SE max" step=".1">','<input id="density" type="number" placeholder="'+L('Плотность','Density')+'">')+'<label><input id="liked" type="checkbox"> ♥ '+fav+'</label></details><section id="results"></section>';
@@ -169,7 +218,7 @@ function statistics(){
  let pts=a.slice().reverse().map((x,i)=>[6+288*i/Math.max(1,a.length-1),107-100*x.t/max]);
  $('results').innerHTML='<div class="metrics">'+join(metrics.map(([v,k])=>'<div><b>'+v+'</b>'+k+'</div>'))+'</div><h3>'+L('Время решения','Solve time')+'</h3><article>'+L('Решено','Solved')+' '+a.length+' · 🔥 '+run+' · '+L('Среднее','Average')+' '+fmt(avg)+'<svg viewBox="0 0 300 115"><path stroke="var(--dim)" stroke-dasharray="4" d="M0 '+(107-100*avg/max)+'h300"/><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="'+pts.join(' ')+'"/>'+join(pts.map(([x,y],i)=>{let g=points[i];return '<circle r="4" stroke="var(--accent)" fill="'+(g.h||g.e?'var(--surface)':'var(--accent)')+'" cx="'+x+'" cy="'+y+'" data-action="'+(callbacks.push(()=>{if(valid(g.c))record(g.c,g,statistics)})-1)+'"><title>'+day(g.date)+' · '+fmt(g.t)+'</title></circle>'}))+'</svg>'+join([0,1,2,3].map(i=>{let b=a.filter(x=>(!(i&1)||!x.e)&&(!(i&2)||!x.h));return b.length?['🏆','🥉','🥈','🥇'][i]+fmt(Math.min(...b.map(x=>x.t)))+' ':''}))+'</article><h3>'+L('История','History')+' · '+rows.length+'</h3>'+items(rows.map(x=>valid(x.c)?btn(summary(x),()=>record(x.c,x,statistics)):summary(x)))+row(btn(L('Очистить историю','Clear history'),()=>deleteEntries(historyList,true)))
  }
- for(let el of root.querySelectorAll('input,select'))el.onchange=render;render()
+ for(let el of root.querySelectorAll('input,select'))el.onchange=render;tab(initialOwn)
 }
 let board=read('draft',zero()),pos=0,undo=[],redo=[],sym=0,mask=[];
 function notes(v,marks=''){return '<i>'+join([...v].map((d,i)=>'<b class="'+(marks[i]||'')+'" style="grid-area:'+Math.ceil(d/3)+'/'+((d-1)%3+1)+'">'+d+'</b>'))+'</i>'}
@@ -192,7 +241,7 @@ function enter(d){let a=board.slice();a[pos]=a[pos]===d?0:d;if(a[pos])pos=group(
 let fixed;
 function editor(a){
  if(a){board=a.slice();undo=[];redo=[]}
- page(custom);$('content').innerHTML=row(btn(L('Вставить строку','Paste puzzle'),()=>{
+ page(custom,home,()=>editor());$('content').innerHTML=row(btn(L('Вставить строку','Paste puzzle'),()=>{
  let x=prompt(L('81 цифра, код или ссылка','81 digits, code or URL'));if(!x)return;
  let z=x.replace(/\s/g,''),m=x.match(/[1-7]-[0-9a-z]{12,60}/i),b=/^[0-9.]{81}$/.test(z)?[...z].map(c=>+c||0):m&&decode(m[0])?.cells;
  b?update(b):alert(L('Проверьте ввод','Invalid input'))
@@ -209,10 +258,10 @@ function explainMove(m){
  const intro=key?book[key.slice(0,-3)+'.text'].split('[[pic:')[0].split('\n\n')[0]:'';
  return esc(intro).replace(/\{\{(.*?)\}\}/g,'<b>$1</b>').replace(/\{[^:}]+:([^}]+)\}/g,(_,x)=>x.split('|').pop())
 }
-function steps(a,back){
- page(L('По шагам','Steps'),back);
+function steps(a,back,index=0,solution){
+ page(L('По шагам','Steps'),back,()=>steps(a,back,idx,{moves,done}));
  $('content').innerHTML='<details><summary>'+L('Приёмы решателя','Solver techniques')+'</summary>'+join(Object.entries(t.tech).filter(([k])=>+k).map(([k,v])=>'<label><input type="checkbox" value="'+k+'" '+(mask.includes(+k)?'':'checked')+'> '+v+'</label><br>'))+btn(L('Пересчитать','Recalculate'),()=>{mask=Array.from(root.querySelectorAll('input:not(:checked)'),b=>+b.value);steps(a,back)})+'</details><div id="moves"></div>';
- let mount=$('moves');load(lang).then(b=>{book=b;if($('moves')===mount)render()});let {moves,done}=SX.explain(a,mask),idx=0,start=callbacks.length;
+ let mount=$('moves');load(lang).then(b=>{if($('moves')===mount){book=b;render()}});let {moves,done}=solution||SX.explain(a,mask),idx=index,start=callbacks.length;
  function render(){
  callbacks.length=start;let m=moves[idx];if(!m){$('moves').textContent=L('Нет шагов','No moves');return}
  let changes=m.placed.length?m.placed:m.removed,
@@ -228,52 +277,66 @@ function picture(k){
  const p=pictures[k];if(!p)return k==='medals'?'🥇　🥈　🥉':'';
  return '<div class="grid" style="grid-template-columns:repeat('+p[0]+',1fr)">'+join(p.slice(1).map(s=>{let [v,b,n,m]=s.split(',');return '<span class="b'+b+'">'+(+v?Math.abs(v):n==='null'?'':notes(n,m))+'</span>'}))+'</div>'
 }
-const version='2.2.0',versionLabel=L('Версия ','Version ')+version,checkLabel=L('Проверить обновления','Check for updates');
-function checkLink(){
- return '<a class="check" target="_blank" rel="noopener" href="/s/?page=version&amp;lang='+lang+'#version">'+checkLabel+'</a>'
+const version='2.2.0';
+function versionText(){return L('Судоку · версия ','Sudoky · version ')+version}
+function downloadLinks(){
+ return '<div class="downloads"><a href="/sudoky.apk?v=220" download="Sudoky-2.2.0.apk">'+L('Скачать APK','Download APK')+'</a><a target="_blank" rel="noopener" href="https://www.rustore.ru/catalog/app/ru.sudoky">RuStore</a></div>'
 }
 function versionPanel(){
- return '<article id="version" tabindex="-1"><img src="/icon.png" width="62" height="62" alt=""><h2>'+name+' · Android</h2><strong>'+L('Актуальная версия ','Latest version ')+version+'</strong><p>'+L('Теперь можно объединить историю с телефона и компьютера без повторов. В профиле и справке появилась проверка обновлений.','Merge games from your phone and computer without duplicates. Check for updates from your profile and guide.')+'</p><a class="download" href="/sudoky.apk?v=220" download="Sudoky-2.2.0.apk">'+L('Скачать APK','Download APK')+' · '+version+'</a><small>'+L('Обычная сборка для игроков','Standard player build')+'</small></article>'
+ const mail='mystafin.airat.2004.06.02@gmail.com',subject=L('Судоку '+version+': идеи и предложения','Sudoky '+version+': ideas and suggestions');
+ return '<footer id="version"><p>'+L('Есть идеи, предложения или нашли ошибку? Пишите на почту:','Have ideas or suggestions, or found a bug? Write to:')+'<br>'+mail+'</p>'+
+ '<a class="contact" href="mailto:'+mail+'?subject='+encodeURIComponent(subject)+'">✉  '+L('Написать на почту','Send an email')+'</a>'+
+ '<p>'+L('Игра сделана для удовольствия: без рекламы и платных функций — так и останется. Поддержать проект можно кнопкой ниже.','The game is made for fun: no ads and no paid features — and it will stay that way. You can support the project with the button below.')+'</p>'+
+ '<a class="support" href="https://boosty.to/jiyhtuk/donate" target="_blank" rel="noopener">♡  '+L('Поддержать разработчика','Support the developer')+'</a>'+
+ downloadLinks()+'<div class="version-text">'+versionText()+'</div></footer>'
 }
 async function guide(openId){
- page(help);let main=$('content');main.innerHTML=versionPanel();
+ page(help,home,()=>guide());root.className='hub guide';let main=$('content');main.innerHTML=versionPanel();
  if(openId==='version')$('version').scrollIntoView({block:'start'});
- [book,pictures,lessons]=await Promise.all([load(lang),load('pics'),load('train')]);
+ const loaded=await Promise.all([load(lang),load('pics'),load('train')]);
+ if(main!==$('content'))return;
+ [book,pictures,lessons]=loaded;
  let ids=Object.keys(book).filter(k=>k.endsWith('.id')).map(k=>k.slice(0,-3)),title=k=>book['train.title.'+k]||book[ids.find(x=>book[x+'.id']===k)+'.title']||k;
- if(main!==$('content'))return;main.innerHTML='<details><summary>'+training+' · '+Object.keys(lessons).length+'</summary>'+items(Object.keys(lessons).map(k=>btn(esc(title(k)),()=>practice(k,title(k)))))+'</details>'+join(ids.map(k=>{
+ main.innerHTML=join(ids.map(k=>{
  let id=book[k+'.id'],txt=(book[k+'.text']||'').replaceAll('{version}',version);
  let group=book[k+'.group']?'<h3>'+esc(book[k+'.group'])+'</h3>':'';
  if(id==='transfer')return group+'<details id="chapter-'+id+'"><summary>'+L('Перенос и объединение истории','Transfer and merge history')+'</summary><article>'+L('Сохраните копию браузера в JSON и выберите «Объединить историю» в справке Android 2.2.0. Для переноса с телефона загрузите сюда TXT из Android. Повторные записи пропускаются. Используйте только свои копии.','Save a JSON backup and choose Merge history in the Android 2.2.0 guide. Load an Android TXT backup here to merge games in your browser. Duplicates are skipped. Use only your own files.')+transfers()+'</article></details>';
  if(id==='create')txt=L('Введите исходные цифры или вставьте код, ссылку или 81 символ. Пустые клетки обозначаются нулём или точкой. При единственном решении можно играть или открыть пошаговый разбор. Генератор сохраняет заданные цифры и подбирает вариант по глубине SE и плотности.','Enter givens or paste a code, link or 81 characters. Use dots or zeros for blanks. A unique solution unlocks play and step-by-step analysis. The generator keeps your givens and targets SE and density.');
  let body=esc(txt).replace(/\{\{(.*?)\}\}/g,'<b>$1</b>').replace(/\{[^:}]+:([^}]+)\}/g,(_,x)=>x.split('|').pop()).replace(/\[\[pic:(\w+)\]\]/g,(_,x)=>picture(x)).replace(/\[\[btn:train:(\w+)\]\]/g,(_,x)=>lessons[x]?btn(esc(title(x)),()=>practice(x,title(x))):'').replace(/^## (.*)$/gm,'<b>$1</b>').replace(/\n/g,'<br>');
- return group+'<details id="chapter-'+id+'"><summary>'+esc(book[k+'.title'])+'</summary><article>'+body+(lessons[id]&&!txt.includes('btn:train:'+id)?row(btn(training,()=>practice(id,title(id)))):'')+'</article></details>'
- }))+row(btn(t.other,changeLang),'<a href="https://www.rustore.ru/catalog/app/ru.sudoky">RuStore</a>')+'<a href="https://boosty.to/jiyhtuk/donate">'+L('Поддержать разработчика','Support the developer')+'</a>'+versionPanel()
+ return group+'<details id="chapter-'+id+'"'+(!openId&&k==='help.1'?' open':'')+'><summary>'+esc(book[k+'.title'])+'</summary><article>'+body+(lessons[id]&&!txt.includes('btn:train:'+id)?row(btn(training,()=>practice(id,title(id)))):'')+'</article></details>'
+ }))+versionPanel()
  let target=openId==='version'?$('version'):openId?$('chapter-'+openId):null;
  if(target){if(openId!=='version')target.open=true;target.scrollIntoView({block:'start'})}
 }
 function practice(k,title){
  const again=()=>practice(k,title),section=Object.keys(book).find(x=>x.endsWith('.text')&&book[x].includes('[[btn:train:'+k+']]')),
  back=()=>guide(section?book[section.slice(0,-5)+'.id']:k),tr=key=>esc((book['train.'+key]||key).replace('{1}',title));
- page(esc(title),back);
+ function drawExercise(){
+ page(esc(title),back,()=>{
+ const old=msg;title=book['train.title.'+k]||book[Object.keys(book).find(key=>key.endsWith('.id')&&book[key]===k)?.replace(/\.id$/,'.title')]||k;
+ msg=old?tr(messageKey):'';drawExercise();start=callbacks.length;render()
+ })
+ }
+ drawExercise();
  let [v,s,c,e,z]=pick(lessons[k]).split(' '),a=Array.from(v,Number),pos=-1,answer=['hidden','naked'].includes(k),cand=a.map((_,i)=>parseInt(c.slice(i*3,i*3+3),16));
- let hint=0,done=false,start=callbacks.length,msg=tr(answer?'task':'task.notes'),past=[];
+ let messageKey=answer?'task':'task.notes',hint=0,done=false,start=callbacks.length,msg=tr(messageKey),past=[];
  function put(d){
  if(pos<0||a[pos])return;
  if(!answer){past.push([pos,cand[pos]]);cand[pos]^=1<<d;render();return}
- if(+s[pos]!==d){msg=tr('wrong');render();return}
+ if(+s[pos]!==d){msg=tr(messageKey='wrong');render();return}
  a[pos]=d;for(let j of SX.PEERS[pos])cand[j]&=~(1<<d);
  let whole=a.every(Boolean),show=!done||whole;
  done=true;past=[];hint=0;msg='';render();
  if(show){
  let tag=whole?'solved':'ok';
- modal(tr(tag+'.title'),'<p>'+tr(tag+'.text')+'</p>'+btn(tr('next'),again,'primary')+
- (whole?'':btn(tr('continue'),()=>root.querySelector('dialog').close()))+btn(tr('tohelp'),back),false)
+ function resultDialog(){modal(tr(tag+'.title'),'<p>'+tr(tag+'.text')+'</p>'+btn(tr('next'),again,'primary')+
+ (whole?'':btn(tr('continue'),()=>root.querySelector('dialog').close()))+btn(tr('tohelp'),back),false,resultDialog)}resultDialog()
  }
  }
  function suggest(){
  if(done){let i=a.findIndex(x=>!x);if(i>=0){pos=i;answer=true;put(+s[i])}return}
- if(!hint&&e.includes('1')){hint=1;msg=tr('hint.elim')}
- else if(hint<2){hint=2;pos=z.indexOf('1');msg=tr('hint.cell')}
+ if(!hint&&e.includes('1')){hint=1;msg=tr(messageKey='hint.elim')}
+ else if(hint<2){hint=2;pos=z.indexOf('1');msg=tr(messageKey='hint.cell')}
  else{answer=true;put(+s[pos]);return}
  render()
  }
@@ -286,7 +349,7 @@ function practice(k,title){
  }render()
 }
 function settings(){
- modal(prefs,'<article>'+L('Ник в ссылках','Nickname in links')+row('<input id="nick" maxlength="20">',btn(t.other,changeLang))+row('<select id="theme"><option value="">'+L('Как на устройстве','System theme')+'</option><option value="light">'+L('Светлая','Light')+'</option><option value="dark">'+L('Тёмная','Dark')+'</option></select>')+'<label><input type="checkbox" id="fast">'+L('Быстрый ввод','Quick input')+'</label><br><label><input type="checkbox" id="vib">'+L('Вибрация','Vibration')+'</label>'+row(btn(L('Сохранить','Save'),()=>{S.nick=$('nick').value.trim();S.slow=$('fast').checked?'0':'1';S.mute=$('vib').checked?'0':'1';S.theme=$('theme').value;location.reload()},'primary'))+'<div class="installed">'+name+' · '+versionLabel+checkLink()+'</div></article><h2>'+L('Данные браузера','Browser data')+'</h2><p>'+L('Импорт объединяет историю и избранное из копий Android и веб-версии. Повторные прохождения сохраняются. Настройки и начатые партии на этом устройстве имеют приоритет.','Merge history and favorites from Android or web backups. Local games and preferences take priority.')+'</p>'+row(btn(L('Сохранить копию','Export'),backup),btn(L('Загрузить копию','Import'),()=>$('file').click()))+'' );
+ modal(prefs,'<article>'+L('Ник в ссылках','Nickname in links')+row('<input id="nick" maxlength="20">')+row('<select id="theme"><option value="">'+L('Как на устройстве','System theme')+'</option><option value="light">'+L('Светлая','Light')+'</option><option value="dark">'+L('Тёмная','Dark')+'</option></select>')+'<label><input type="checkbox" id="fast">'+L('Быстрый ввод','Quick input')+'</label><br><label><input type="checkbox" id="vib">'+L('Вибрация','Vibration')+'</label>'+row(btn(L('Сохранить','Save'),()=>{S.nick=$('nick').value.trim();S.slow=$('fast').checked?'0':'1';S.mute=$('vib').checked?'0':'1';S.theme=$('theme').value;location.reload()},'primary'))+'<div class="installed">'+versionText()+downloadLinks()+'</div></article><h2>'+L('Данные браузера','Browser data')+'</h2><p>'+L('Импорт объединяет историю и избранное из копий Android и веб-версии. Повторные прохождения сохраняются. Настройки и начатые партии на этом устройстве имеют приоритет.','Merge history and favorites from Android or web backups. Local games and preferences take priority.')+'</p>'+row(btn(L('Сохранить копию','Export'),backup),btn(L('Загрузить копию','Import'),()=>$('file').click())),true,settings);
  $('nick').value=S.nick||'';$('theme').value=S.theme||'';$('fast').checked=S.slow!=='1';$('vib').checked=S.mute!=='1';
 }
 function transfers(){
@@ -322,5 +385,5 @@ function valid(c){return typeof c==='string'&&/^[1-8]-[a-zA-Z0-9]{12,60}$/.test(
 function allowed(k){return /^(nick|theme|slow|lang|mute|sdk\.(games|draft|stars)|(?:sdk\.|sudoky:)[1-8]-[a-zA-Z0-9]{12,60})$/.test(k)}
 function entries(){return Object.fromEntries(Object.keys(S).filter(allowed).map(k=>[k,S[k]]))}
 function backup(){let a=document.createElement('a');a.download='Sudoky-'+day(Date.now())+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,data:{'sdk.games':'[]',...entries()}})],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-return {local,track,finish,actions,home:()=>q.get('page')==='version'||location.hash==='#version'?guide('version'):home(),newGame}
+return {local,track,finish,actions,languageButton,onLanguage:fn=>translateGame=fn,home:()=>q.get('page')==='version'||location.hash==='#version'?guide('version'):home(),newGame}
 }
