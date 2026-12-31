@@ -199,7 +199,11 @@ var gM = /[?&]g=([A-Za-z0-9_-]{80,90})/.exec(q), GSIG = gM ? gM[1] : '', goldNic
 lang = forced ? forced[1] : (['ru', 'uk', 'be', 'kk'].indexOf(nav) >= 0 ? 'ru' : 'en');
 if(forced)localStorage.lang=forced[1];if(!forced && /^(ru|en)$/.test(localStorage.lang))lang=localStorage.lang;
 t = TX[lang];localStorage.lang=lang;
-if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+if("serviceWorker" in navigator){
+ const sw=navigator.serviceWorker;
+ if(sw.controller && /[?&]page=version/.test(location.search))sw.addEventListener('controllerchange',()=>location.reload(),{once:true});
+ sw.register("./sw.js",{updateViaCache:'none'}).catch(()=>{});
+}
 const studio=Studio({lang,t,decode,esc,fmt});
 function decode(c) {
   var t2 = c.indexOf('~'), res = null;

@@ -77,3 +77,11 @@ dialog::backdrop{background:#0009}
 #app dialog .line>*{min-width:0}
 #app dialog #nick{flex:3}
 #app dialog .line button{margin:0;font-size:14px}
+#version{text-align:center;margin:24px 0 12px;padding:24px;scroll-margin-top:84px}
+#version img{border-radius:16px}
+#version h2{margin:6px 0}
+#version strong{font-size:18px;color:var(--accent)}
+.hub a.download,.hub a.check{display:block;text-align:center;background:var(--accent);color:white;border-radius:26px;border:0;margin:12px 0 8px;padding:14px;font-weight:bold}
+.installed{color:var(--dim);font-size:13px;padding-top:8px}
+.hub a.check{background:var(--bg);color:var(--accent);font-size:15px;margin:6px 0}
+.hub details{scroll-margin-top:74px}

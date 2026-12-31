@@ -20,18 +20,22 @@ let goBack;
 function page(title,back=home){
  worker?.terminate();callbacks=[];root.className='hub';document.title=title;document.documentElement.lang=lang;
  goBack=back;
- if(back&&!history.state?.screen)history.pushState({screen:true},'');
- if(!back&&history.state?.screen)history.replaceState(null,'');
+ if(back&&!history.state?.screen){
+ const anchor=location.href;
+ if(location.hash==='#version')history.replaceState(null,'','/s/');
+ history.pushState({screen:true},'',anchor)
+ }
+ if(!back&&(history.state?.screen||location.hash==='#version'||location.search.includes('page=version')))history.replaceState(null,'','/s/');
  const profile='<svg viewBox="0 0 24 24" aria-label="'+prefs+'" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg>';
  root.innerHTML=(back?'<header>'+btn(L('‹ Назад','‹ Back'),back,'back')+'<h1>'+title+'</h1>'+(title===stats?btn(profile,settings,'person'):'')+'</header>':'')+'<main id="content"></main>';scrollTo(0,0)
 }
 addEventListener('popstate',()=>{if(root.querySelector('dialog[open]')){root.querySelector('dialog').close();if(goBack)history.pushState({screen:true},'')}else if(goBack)goBack()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&goBack&&!root.querySelector('dialog[open]'))goBack()});
-function modal(title,content){
+function modal(title,content,cancel=true){
  const dialog=document.createElement('dialog');
- dialog.innerHTML='<h2>'+title+'</h2>'+content+btn(t.cancel,()=>dialog.close(),'cancel');
+ dialog.innerHTML='<h2>'+title+'</h2>'+content+(cancel?btn(t.cancel,()=>dialog.close(),'cancel'):'');
  dialog.onclose=()=>{if(dialog.isConnected)worker?.terminate();dialog.remove()};
- dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
+ dialog.onclick=e=>{if(cancel&&e.target===dialog)dialog.close()};if(!cancel)dialog.oncancel=e=>e.preventDefault();
  root.append(dialog);dialog.showModal()
 }
 function encode(a,l=0){let n=1n;for(let d of a)n=d?(n*9n+BigInt(d-1))*2n+1n:n*2n;return (l+1)+'-'+n.toString(36).toUpperCase()}
@@ -224,35 +228,65 @@ function picture(k){
  const p=pictures[k];if(!p)return k==='medals'?'🥇　🥈　🥉':'';
  return '<div class="grid" style="grid-template-columns:repeat('+p[0]+',1fr)">'+join(p.slice(1).map(s=>{let [v,b,n,m]=s.split(',');return '<span class="b'+b+'">'+(+v?Math.abs(v):n==='null'?'':notes(n,m))+'</span>'}))+'</div>'
 }
-async function guide(){
- page(help);let main=$('content');main.textContent='…';
+const version='2.2.0',versionLabel=L('Версия ','Version ')+version,checkLabel=L('Проверить обновления','Check for updates');
+function checkLink(){
+ return '<a class="check" target="_blank" rel="noopener" href="/s/?page=version&amp;lang='+lang+'#version">'+checkLabel+'</a>'
+}
+function versionPanel(){
+ return '<article id="version" tabindex="-1"><img src="/icon.png" width="62" height="62" alt=""><h2>'+name+' · Android</h2><strong>'+L('Актуальная версия ','Latest version ')+version+'</strong><p>'+L('Теперь можно объединить историю с телефона и компьютера без повторов. В профиле и справке появилась проверка обновлений.','Merge games from your phone and computer without duplicates. Check for updates from your profile and guide.')+'</p><a class="download" href="/sudoky.apk?v=220" download="Sudoky-2.2.0.apk">'+L('Скачать APK','Download APK')+' · '+version+'</a><small>'+L('Обычная сборка для игроков','Standard player build')+'</small></article>'
+}
+async function guide(openId){
+ page(help);let main=$('content');main.innerHTML=versionPanel();
+ if(openId==='version')$('version').scrollIntoView({block:'start'});
  [book,pictures,lessons]=await Promise.all([load(lang),load('pics'),load('train')]);
  let ids=Object.keys(book).filter(k=>k.endsWith('.id')).map(k=>k.slice(0,-3)),title=k=>book['train.title.'+k]||book[ids.find(x=>book[x+'.id']===k)+'.title']||k;
  if(main!==$('content'))return;main.innerHTML='<details><summary>'+training+' · '+Object.keys(lessons).length+'</summary>'+items(Object.keys(lessons).map(k=>btn(esc(title(k)),()=>practice(k,title(k)))))+'</details>'+join(ids.map(k=>{
- let id=book[k+'.id'],txt=book[k+'.text']||'';
+ let id=book[k+'.id'],txt=(book[k+'.text']||'').replaceAll('{version}',version);
  let group=book[k+'.group']?'<h3>'+esc(book[k+'.group'])+'</h3>':'';
- if(id==='transfer')return group+'<details><summary>'+esc(book[k+'.title'])+'</summary><article>'+L('Сохраните копию в профиле. При загрузке повторные записи пропускаются. Веб-версия читает JSON и копии Android 2.1.0. Обратный перенос требует отдельного инструмента.','Export in your profile. Import skips duplicates and reads web JSON and Android 2.1.0 backups. Export to Android needs a separate tool.')+transfers()+'</article></details>';
+ if(id==='transfer')return group+'<details id="chapter-'+id+'"><summary>'+L('Перенос и объединение истории','Transfer and merge history')+'</summary><article>'+L('Сохраните копию браузера в JSON и выберите «Объединить историю» в справке Android 2.2.0. Для переноса с телефона загрузите сюда TXT из Android. Повторные записи пропускаются. Используйте только свои копии.','Save a JSON backup and choose Merge history in the Android 2.2.0 guide. Load an Android TXT backup here to merge games in your browser. Duplicates are skipped. Use only your own files.')+transfers()+'</article></details>';
  if(id==='create')txt=L('Введите исходные цифры или вставьте код, ссылку или 81 символ. Пустые клетки обозначаются нулём или точкой. При единственном решении можно играть или открыть пошаговый разбор. Генератор сохраняет заданные цифры и подбирает вариант по глубине SE и плотности.','Enter givens or paste a code, link or 81 characters. Use dots or zeros for blanks. A unique solution unlocks play and step-by-step analysis. The generator keeps your givens and targets SE and density.');
  let body=esc(txt).replace(/\{\{(.*?)\}\}/g,'<b>$1</b>').replace(/\{[^:}]+:([^}]+)\}/g,(_,x)=>x.split('|').pop()).replace(/\[\[pic:(\w+)\]\]/g,(_,x)=>picture(x)).replace(/\[\[btn:train:(\w+)\]\]/g,(_,x)=>lessons[x]?btn(esc(title(x)),()=>practice(x,title(x))):'').replace(/^## (.*)$/gm,'<b>$1</b>').replace(/\n/g,'<br>');
- return group+'<details><summary>'+esc(book[k+'.title'])+'</summary><article>'+body+(lessons[id]&&!txt.includes('btn:train:'+id)?row(btn(training,()=>practice(id,title(id)))):'')+'</article></details>'
- }))+row(btn(t.other,changeLang),'<a href="/sudoky.apk">Android</a>','<a href="https://www.rustore.ru/catalog/app/ru.sudoky">RuStore</a>')+'<a href="https://boosty.to/jiyhtuk/donate">'+L('Поддержать разработчика','Support the developer')+'</a>'
+ return group+'<details id="chapter-'+id+'"><summary>'+esc(book[k+'.title'])+'</summary><article>'+body+(lessons[id]&&!txt.includes('btn:train:'+id)?row(btn(training,()=>practice(id,title(id)))):'')+'</article></details>'
+ }))+row(btn(t.other,changeLang),'<a href="https://www.rustore.ru/catalog/app/ru.sudoky">RuStore</a>')+'<a href="https://boosty.to/jiyhtuk/donate">'+L('Поддержать разработчика','Support the developer')+'</a>'+versionPanel()
+ let target=openId==='version'?$('version'):openId?$('chapter-'+openId):null;
+ if(target){if(openId!=='version')target.open=true;target.scrollIntoView({block:'start'})}
 }
 function practice(k,title){
- page(esc(title),guide);
- let [v,s,c,e,z]=pick(lessons[k]).split(' '),a=Array.from(v,Number),pos=-1,answer=['hidden','naked'].includes(k),targets=[...z].map((d,i)=>+d?i:-1).filter(i=>i>=0),cand=a.map((_,i)=>parseInt(c.slice(i*3,i*3+3),16));
- let hint=false,done=false,start=callbacks.length;
- function render(msg=''){
+ const again=()=>practice(k,title),section=Object.keys(book).find(x=>x.endsWith('.text')&&book[x].includes('[[btn:train:'+k+']]')),
+ back=()=>guide(section?book[section.slice(0,-5)+'.id']:k),tr=key=>esc((book['train.'+key]||key).replace('{1}',title));
+ page(esc(title),back);
+ let [v,s,c,e,z]=pick(lessons[k]).split(' '),a=Array.from(v,Number),pos=-1,answer=['hidden','naked'].includes(k),cand=a.map((_,i)=>parseInt(c.slice(i*3,i*3+3),16));
+ let hint=0,done=false,start=callbacks.length,msg=tr(answer?'task':'task.notes'),past=[];
+ function put(d){
+ if(pos<0||a[pos])return;
+ if(!answer){past.push([pos,cand[pos]]);cand[pos]^=1<<d;render();return}
+ if(+s[pos]!==d){msg=tr('wrong');render();return}
+ a[pos]=d;for(let j of SX.PEERS[pos])cand[j]&=~(1<<d);
+ let whole=a.every(Boolean),show=!done||whole;
+ done=true;past=[];hint=0;msg='';render();
+ if(show){
+ let tag=whole?'solved':'ok';
+ modal(tr(tag+'.title'),'<p>'+tr(tag+'.text')+'</p>'+btn(tr('next'),again,'primary')+
+ (whole?'':btn(tr('continue'),()=>root.querySelector('dialog').close()))+btn(tr('tohelp'),back),false)
+ }
+ }
+ function suggest(){
+ if(done){let i=a.findIndex(x=>!x);if(i>=0){pos=i;answer=true;put(+s[i])}return}
+ if(!hint&&e.includes('1')){hint=1;msg=tr('hint.elim')}
+ else if(hint<2){hint=2;pos=z.indexOf('1');msg=tr('hint.cell')}
+ else{answer=true;put(+s[pos]);return}
+ render()
+ }
+ function render(){
  callbacks.length=start;
- $('content').innerHTML=grid(a,i=>{if(!a[i]){pos=i;render()}},i=>i===pos?'sel':hint&&targets.includes(i)?'good':'',i=>notes(bits(cand[i])))+
- (done?row(btn('✓ '+next,()=>practice(k,title),'primary')):row(btn(L('Заметки','Notes'),()=>{answer=false;render()},answer?'':'primary'),btn(L('Ответ','Answer'),()=>{answer=true;render()},answer?'primary':''),btn('?',()=>{hint=true;render()}))+'<div class="pad2">'+join(digits.map(d=>btn(d,()=>{
- if(pos<0)return;
- if(!answer){cand[pos]^=1<<d;render();return}
- if(targets.includes(pos)&&+s[pos]===d){done=true;a[pos]=d;render()}else render(L('Попробуйте ещё','Try again'))
- })))+'</div><p>'+msg+' '+esc(book[answer?'train.task':'train.task.notes']||'')+'</p>')
+ $('content').innerHTML=row(btn(tr('next'),again),btn(hint===2?t.hintPlace:hint===1?t.hintWhere:t.hint,suggest))+
+ grid(a,i=>{if(!a[i]){pos=i;render()}},i=>hint===1&&e[i]==='1'?'bad':hint===2&&z[i]==='1'?'good':i===pos?'sel':v[i]==='0'&&a[i]?'a':'',i=>notes(bits(cand[i])))+
+ '<p>'+msg+'</p>'+row(btn(t.undo,()=>{let prev=past.pop();if(prev){cand[prev[0]]=prev[1];render()}}),btn(L('Ластик','Erase'),()=>{if(pos>=0&&!a[pos]){past.push([pos,cand[pos]]);cand[pos]=0;render()}}))+
+ '<div class="pad2">'+join(digits.map(d=>btn(d,()=>put(d))))+'</div>'+row(btn(L('Центр','Center'),()=>{answer=false;render()},answer?'':'primary'),btn(L('Ответ','Answer'),()=>{answer=true;render()},answer?'primary':''))
  }render()
 }
 function settings(){
- modal(prefs,'<article>'+L('Ник в ссылках','Nickname in links')+row('<input id="nick" maxlength="20">',btn(t.other,changeLang))+row('<select id="theme"><option value="">'+L('Как на устройстве','System theme')+'</option><option value="light">'+L('Светлая','Light')+'</option><option value="dark">'+L('Тёмная','Dark')+'</option></select>')+'<label><input type="checkbox" id="fast">'+L('Быстрый ввод','Quick input')+'</label><br><label><input type="checkbox" id="vib">'+L('Вибрация','Vibration')+'</label>'+row(btn(L('Сохранить','Save'),()=>{S.nick=$('nick').value.trim();S.slow=$('fast').checked?'0':'1';S.mute=$('vib').checked?'0':'1';S.theme=$('theme').value;location.reload()},'primary'))+'</article><h2>'+L('Данные браузера','Browser data')+'</h2><p>'+L('Импорт объединяет историю и избранное из копий Android и веб-версии. Повторные прохождения сохраняются. Настройки и начатые партии на этом устройстве имеют приоритет.','Merge history and favorites from Android or web backups. Local games and preferences take priority.')+'</p>'+row(btn(L('Сохранить копию','Export'),backup),btn(L('Загрузить копию','Import'),()=>$('file').click()))+'' );
+ modal(prefs,'<article>'+L('Ник в ссылках','Nickname in links')+row('<input id="nick" maxlength="20">',btn(t.other,changeLang))+row('<select id="theme"><option value="">'+L('Как на устройстве','System theme')+'</option><option value="light">'+L('Светлая','Light')+'</option><option value="dark">'+L('Тёмная','Dark')+'</option></select>')+'<label><input type="checkbox" id="fast">'+L('Быстрый ввод','Quick input')+'</label><br><label><input type="checkbox" id="vib">'+L('Вибрация','Vibration')+'</label>'+row(btn(L('Сохранить','Save'),()=>{S.nick=$('nick').value.trim();S.slow=$('fast').checked?'0':'1';S.mute=$('vib').checked?'0':'1';S.theme=$('theme').value;location.reload()},'primary'))+'<div class="installed">'+name+' · '+versionLabel+checkLink()+'</div></article><h2>'+L('Данные браузера','Browser data')+'</h2><p>'+L('Импорт объединяет историю и избранное из копий Android и веб-версии. Повторные прохождения сохраняются. Настройки и начатые партии на этом устройстве имеют приоритет.','Merge history and favorites from Android or web backups. Local games and preferences take priority.')+'</p>'+row(btn(L('Сохранить копию','Export'),backup),btn(L('Загрузить копию','Import'),()=>$('file').click()))+'' );
  $('nick').value=S.nick||'';$('theme').value=S.theme||'';$('fast').checked=S.slow!=='1';$('vib').checked=S.mute!=='1';
 }
 function transfers(){
@@ -287,6 +321,6 @@ const fileInput=document.createElement('input');fileInput.id='file';fileInput.ty
 function valid(c){return typeof c==='string'&&/^[1-8]-[a-zA-Z0-9]{12,60}$/.test(c)&&decode(c)}
 function allowed(k){return /^(nick|theme|slow|lang|mute|sdk\.(games|draft|stars)|(?:sdk\.|sudoky:)[1-8]-[a-zA-Z0-9]{12,60})$/.test(k)}
 function entries(){return Object.fromEntries(Object.keys(S).filter(allowed).map(k=>[k,S[k]]))}
-function backup(){let a=document.createElement('a');a.download='Sudoky-'+day(Date.now())+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,data:entries()})],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-return {local,track,finish,actions,home,newGame}
+function backup(){let a=document.createElement('a');a.download='Sudoky-'+day(Date.now())+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,data:{'sdk.games':'[]',...entries()}})],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+return {local,track,finish,actions,home:()=>q.get('page')==='version'||location.hash==='#version'?guide('version'):home(),newGame}
 }
