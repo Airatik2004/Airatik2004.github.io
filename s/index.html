@@ -201,7 +201,6 @@ if(forced)localStorage.lang=forced[1];if(!forced && /^(ru|en)$/.test(localStorag
 t = TX[lang];localStorage.lang=lang;
 if("serviceWorker" in navigator){
  const sw=navigator.serviceWorker;
- if(sw.controller && /[?&]page=version/.test(location.search))sw.addEventListener('controllerchange',()=>location.reload(),{once:true});
  sw.register("./sw.js",{updateViaCache:'none'}).catch(()=>{});
 }
 const studio=Studio({lang,t,decode,esc,fmt});
