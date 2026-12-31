@@ -1,4 +1,4 @@
-const cache='sudoky-web-220-2';
+const cache='sudoky-web-220-3';
 const paths=['./','index.html','style.css','solver.js','history.js','studio.js','generate.js','sym.js','bank.json','pics.json','en.json','ru.json','train.json','manifest.webmanifest','/icon.png','/favicon.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(cache).then(c=>c.addAll(paths.map(p=>new Request(new URL(p,self.location),{cache:'reload'}))).then(()=>self.skipWaiting()))));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
@@ -9,11 +9,12 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
  // only update links, never an active puzzle or a draft in the editor.
  if(old.length){
    const tabs=await self.clients.matchAll({type:'window'});
-   await Promise.allSettled(tabs.map(tab=>{
+   // Navigation needs an activated worker. Do not block activation on its fetch.
+   for(const tab of tabs){
      const u=new URL(tab.url);
      if(u.searchParams.get('page')==='version'&&!u.searchParams.has('c'))
-       return tab.navigate(u.href)
-   }))
+       tab.navigate(u.href).catch(()=>{})
+   }
  }
 })()));
 self.addEventListener('fetch',e=>{
