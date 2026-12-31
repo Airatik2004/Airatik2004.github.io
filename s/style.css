@@ -115,7 +115,7 @@ html[lang="ru"] .locale [lang="ru"],html[lang="en"] .locale [lang="en"]{color:va
  .hub header:has(.person){padding-inline:8px;gap:3px}
  .hub header:has(.person) h1{font-size:16px}
 }
-#app.guide{padding-bottom:32px}
+#app.guide{padding-bottom:32px;overflow-anchor:none}
 .guide header{margin-bottom:0;padding:10px 19px;gap:14px}
 .guide header .back{width:94px;height:40px}
 .guide header h1{font-size:24px}

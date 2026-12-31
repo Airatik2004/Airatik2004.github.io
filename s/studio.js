@@ -37,7 +37,11 @@ async function changeLang(){
  const generating=!!$('progress')?.textContent&&worker;
  const y=scrollY,end=document.documentElement.scrollHeight-innerHeight-y<3&&y>0;
  const details=[...root.querySelectorAll('details')],open=details.map(d=>d.open);
- const anchor=details.find(d=>d.id&&d.getBoundingClientRect().bottom>68);
+ const visible=details.filter(d=>{
+   const rect=d.getBoundingClientRect();
+   return d.id&&rect.bottom>68&&rect.top<innerHeight
+ });
+ const anchor=visible.find(d=>d.open)||visible[0];
  const top=anchor?.getBoundingClientRect().top,dialogY=dialog?.scrollTop;
  const fields=[...root.querySelectorAll('input,select')].map(el=>[el.id,el.value,el.checked]);
  lang=nextLang;t=TX[lang];labels();S.lang=lang;document.documentElement.lang=lang;
@@ -58,7 +62,14 @@ async function changeLang(){
  if(generating&&$('progress'))$('progress').textContent=L('Подбираю судоку…','Generating…');
  if(dialog)root.querySelector('dialog[open]')?.scrollTo(0,dialogY);
  const restored=anchor&&$(anchor.id);
- scrollTo(0,end?document.documentElement.scrollHeight:restored?scrollY+restored.getBoundingClientRect().top-top:y);
+ let target=y;
+ if(end)target=document.documentElement.scrollHeight;
+ else if(restored){
+   const rect=restored.getBoundingClientRect();
+   const offset=top<68?Math.max(top,86-rect.height):top;
+   target=rect.top+scrollY-offset
+ }
+ scrollTo(0,target);
  }catch(err){console.error(err);alert(L('Не удалось переключить язык.','Could not switch language.'))}
  finally{translating=false;busy=false}
 }
@@ -293,8 +304,8 @@ function versionPanel(){
  downloadLinks()+'<div class="version-text">'+versionText()+'</div></footer>'
 }
 async function guide(openId){
- page(help,home,()=>guide());root.className='hub guide';let main=$('content');main.innerHTML=versionPanel();
- if(openId==='version')$('version').scrollIntoView({block:'start'});
+ page(help,home,()=>guide());root.className='hub guide';let main=$('content');if(!translating)main.innerHTML=versionPanel();
+ if(openId==='version'&&!translating)$('version').scrollIntoView({block:'start'});
  const loaded=await Promise.all([load(lang),load('pics'),load('train')]);
  if(main!==$('content'))return;
  [book,pictures,lessons]=loaded;
@@ -305,7 +316,7 @@ async function guide(openId){
  if(id==='transfer')return group+'<details id="chapter-'+id+'"><summary>'+L('Перенос и объединение истории','Transfer and merge history')+'</summary><article>'+L('Сохраните копию браузера в JSON и выберите «Объединить историю» в справке Android 2.2.0. Для переноса с телефона загрузите сюда TXT из Android. Повторные записи пропускаются. Используйте только свои копии.','Save a JSON backup and choose Merge history in the Android 2.2.0 guide. Load an Android TXT backup here to merge games in your browser. Duplicates are skipped. Use only your own files.')+transfers()+'</article></details>';
  if(id==='create')txt=L('Введите исходные цифры или вставьте код, ссылку или 81 символ. Пустые клетки обозначаются нулём или точкой. При единственном решении можно играть или открыть пошаговый разбор. Генератор сохраняет заданные цифры и подбирает вариант по глубине SE и плотности.','Enter givens or paste a code, link or 81 characters. Use dots or zeros for blanks. A unique solution unlocks play and step-by-step analysis. The generator keeps your givens and targets SE and density.');
  let body=esc(txt).replace(/\{\{(.*?)\}\}/g,'<b>$1</b>').replace(/\{[^:}]+:([^}]+)\}/g,(_,x)=>x.split('|').pop()).replace(/\[\[pic:(\w+)\]\]/g,(_,x)=>picture(x)).replace(/\[\[btn:train:(\w+)\]\]/g,(_,x)=>lessons[x]?btn(esc(title(x)),()=>practice(x,title(x))):'').replace(/^## (.*)$/gm,'<b>$1</b>').replace(/\n/g,'<br>');
- return group+'<details id="chapter-'+id+'"'+(!openId&&k==='help.1'?' open':'')+'><summary>'+esc(book[k+'.title'])+'</summary><article>'+body+(lessons[id]&&!txt.includes('btn:train:'+id)?row(btn(training,()=>practice(id,title(id)))):'')+'</article></details>'
+ return group+'<details id="chapter-'+id+'"'+(!translating&&!openId&&k==='help.1'?' open':'')+'><summary>'+esc(book[k+'.title'])+'</summary><article>'+body+(lessons[id]&&!txt.includes('btn:train:'+id)?row(btn(training,()=>practice(id,title(id)))):'')+'</article></details>'
  }))+versionPanel()
  let target=openId==='version'?$('version'):openId?$('chapter-'+openId):null;
  if(target){if(openId!=='version')target.open=true;target.scrollIntoView({block:'start'})}
