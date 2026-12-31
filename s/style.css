@@ -9,8 +9,6 @@ body:has(.hub){display:block;height:auto;margin:auto;max-width:620px}
 .hub .line>*{flex:1}.hub button.primary{background:var(--accent);color:white;border-color:transparent}
 .hub .items{display:grid;gap:8px}.items>button{text-align:left;padding:15px 17px}
 .hub small,.hub p{color:var(--text);opacity:.73}.hub small{display:block;font-size:13px;font-weight:400;margin-top:4px}
-.hub .hero{background:linear-gradient(125deg,#3249cd,#536dff);border-radius:24px;padding:24px;color:white;margin-bottom:16px}
-.hero strong{display:block;font-size:30px;margin:8px 0 18px}.hero button{color:#283ea9;background:white;width:100%}
 .hub article{background:var(--surface);padding:16px;border-radius:18px;line-height:1.55;margin:12px 0;overflow-wrap:anywhere}
 .hub .grid{display:grid;grid-template-columns:repeat(9,1fr);border:2px solid var(--text);max-width:500px;margin:12px auto;touch-action:manipulation}
 .grid>button,.grid>span{position:relative;aspect-ratio:1;border:0;border-radius:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:grid;place-items:center;padding:0;font-size:clamp(16px,5vw,27px);background:var(--surface);min-width:0}
@@ -20,3 +18,62 @@ body:has(.hub){display:block;height:auto;margin:auto;max-width:620px}
 .hub .pad2{display:grid;grid-template-columns:repeat(9,1fr);gap:3px}.pad2 button{padding:10px 0;color:var(--accent);font-size:19px}
 .extras{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap;justify-content:center}.extras button{padding:9px;font-size:14px;color:var(--accent)}
 #app .ov{overflow:auto}.hub svg{width:100%;max-height:150px}.hub summary{cursor:pointer;font-weight:600;padding:8px}
+html {accent-color:var(--accent);font-family:Roboto,Arial,sans-serif}
+body,button,input,select{font-family:inherit}
+#app.hub{max-width:480px;margin:auto;padding:0 16px 36px}
+.hub header{position:sticky;top:0;z-index:4;margin:0 -16px 12px;padding:10px 16px;gap:12px;border-bottom:1px solid var(--line);background:var(--bg)}
+.hub header h1{font-size:clamp(18px,5vw,24px);letter-spacing:0}
+.hub header button{border:none;border-radius:24px;width:100px;height:44px;padding:0}
+.hub header .person{width:44px;color:var(--accent)}
+.person svg{height:24px;vertical-align:middle}
+.hub button:active{background:var(--soft)}
+.hub h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:24px 4px 8px}
+.hub details{background:var(--surface);border-radius:16px;margin:6px 0;padding:6px}
+.hub details article{padding:0 10px}
+.tabs{display:flex;gap:4px;background:var(--surface);padding:4px;border-radius:24px}
+.tabs button{flex:1;border:none;border-radius:22px}
+#app.start{padding:0;isolation:isolate}
+.start main{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:46px 16px 36px}
+.start h1{flex:none;font-size:40px;line-height:56px;text-align:center;letter-spacing:0}
+.start .sub{font-size:13px;line-height:17px;padding:2px 0 16px;text-align:center;color:var(--dim)}
+.start .spacer{flex:1}
+.start .new{padding:22px 4px 8px;line-height:18px;color:var(--dim);font-size:13px;font-weight:bold}
+.start .corner{position:absolute;top:12px;width:44px;height:44px;border:none;border-radius:50%;color:var(--accent);font:bold 24px/44px sans-serif;padding:0}
+.start .clock{left:12px}.start .help{right:12px;font:bold 22px/44px serif}
+.start .level,dialog .level{display:flex;justify-content:space-between;align-items:center;gap:4px;border:0;border-radius:16px;padding:0 20px;font:bold 18px Roboto,Arial,sans-serif;height:clamp(46px,calc((100dvh - 194px)/8 - 10px),62px);margin-bottom:10px}
+.saved main>.level{height:clamp(46px,calc((100dvh - 242px)/9 - 10px),62px)}
+.level span{font:400 13px/1.15 Roboto,Arial,sans-serif;text-align:right}
+.level span b{font-weight:400}.level em{font-style:normal;color:var(--dim);opacity:.314}
+.level small{margin-top:1px;font-size:12px;color:var(--dim);opacity:1}
+.start #progress{min-height:4px}
+#progress:not(:empty){text-align:center;color:var(--accent);background:var(--surface);border-radius:12px;padding:8px}
+.decor{position:absolute;inset:0;overflow:hidden;z-index:-1;background:radial-gradient(circle 75cqw at 50% 70px,color-mix(in srgb,var(--accent) var(--glow,17.25%),transparent),transparent);color:var(--accent);pointer-events:none}
+.start{container-type:inline-size}
+.start .board-bg{position:absolute;top:70%;left:30%;transform:translate(-50%,-50%) rotate(-14deg);width:125%;max-height:none}
+.board-bg text{fill:currentColor;font:500 55px Roboto,Arial,sans-serif;opacity:.25}
+.board-bg .major{stroke-width:2.4;opacity:.282}.board-bg .minor{opacity:.14}
+[data-mode=dark] .decor{--glow:25%}
+[data-mode=dark] .board-bg text{opacity:.42}
+[data-mode=dark] .board-bg .major{opacity:.47}
+[data-mode=dark] .board-bg .minor{opacity:.25}
+#app dialog{margin:auto;padding:20px;width:min(400px,92vw);max-height:94dvh;background:var(--surface);border:none;border-radius:24px;color:var(--text);text-align:center}
+dialog::backdrop{background:#0009}
+#app dialog h2{font-size:22px;margin:0 0 16px}
+#app dialog button{display:block;border:0;border-radius:16px;width:100%;margin:8px 0 0;height:50px;font-size:16px;font-weight:600;background:var(--bg)}
+#app dialog button.level{display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:17px}
+#app dialog button.primary{background:var(--accent);color:white}
+#app dialog button.cancel{color:var(--accent)}
+#app dialog button:active,.start button:hover:not(.primary){background:var(--soft)}
+.card .head .heart{position:absolute;right:0;font-size:26px;color:var(--accent);width:40px;height:40px}
+#pRes{height:56px}
+@media(max-width:370px){.start .level{padding:0 12px;font-size:16px}.level span{font-size:12px}}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.metrics div{background:var(--surface);border-radius:16px;padding:12px;font-size:13px;color:var(--dim)}
+.metrics b{display:block;font-size:21px;color:var(--text)}
+.hub circle[data-action]{cursor:pointer}
+.hub header .person{background:transparent}
+#app dialog article{margin:0;padding:0}
+#app dialog p{font-size:13px}
+#app dialog .line>*{min-width:0}
+#app dialog #nick{flex:3}
+#app dialog .line button{margin:0;font-size:14px}

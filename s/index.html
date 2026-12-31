@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Судоку · Sudoky</title>
 <link rel="icon" type="image/png" href="/favicon.png">
-<meta name="description" content="Вам прислали судоку — сыграйте прямо здесь или откройте в игре. Someone sent you a sudoku — play it right here or open it in the game.">
+<meta name="description" content="Судоку онлайн. Семь уровней сложности, тренировки и конструктор. Play Sudoku online.">
 <!-- the preview card in messengers: the same for every link (the page is static) -->
 <meta property="og:site_name" content="Судоку · Sudoky">
-<meta property="og:title" content="Вам прислали судоку · Someone sent you a sudoku">
+<meta property="og:title" content="Судоку · Sudoky">
 <meta property="og:description" content="Сыграйте прямо в браузере или откройте в игре. Play it in the browser or open it in the game.">
 <meta property="og:image" content="https://airatik2004.github.io/icon.png">
 <meta property="og:type" content="website">
@@ -31,7 +31,7 @@
   .pill.acc { color:var(--accent); } .pill.dng { color:var(--error); } .pill.off { color:var(--dim); }
   .pill.filled.dng { background:var(--error); color:#fff; }
   .top { display:flex; align-items:center; padding:6px 8px 0; gap:4px; }
-  .top .b { width:96px; height:44px; flex:none; } .top .b.r { width:118px; }
+  .top .b { width:96px; height:44px; flex:none; } .top .b.r { width:124px; }
   .mid { flex:1; text-align:center; min-width:0; }
   #lvl { font-size:12.5px; line-height:1.2; color:var(--dim); }
   #lvl > div { white-space:nowrap; }   /* each line shrinks on its own to fit (fitLevelLines), as in the game */
@@ -222,7 +222,7 @@ var D = null;
 try { D = code ? decode(code) : null; } catch (e) { D = null; }
 var SOL = null;
 if (D) { SOL = new Array(81).fill(0); if (SX.countSolutions(D.cells, 2, SOL) !== 1) { D = null; } }
-if (!D) { studio.home(); return; }
+if (!D) { studio.home(); addEventListener('pageshow',e=>{if(e.persisted)location.reload()}); return; }
 var GR = SX.grade(D.cells);
 if (D.level < 7 && GR >= 1 && GR <= 7) D.level = GR - 1;   // the level by the puzzle, not by the link
 
@@ -361,8 +361,8 @@ for (var k0 = 1; k0 <= 3; k0++) (function (kk) {
   hold(b, function () { setMode(m); }, (m === MODE_CORNER || m === MODE_CENTER) ? function () { if (ui.sel >= 0 && moveNotes(ui.sel, m === MODE_CENTER)) afterChange(); } : null);
   $('tabs').appendChild(b); tabs[m] = b;
 });
-hold($('bMenu'), function(){save();location.href='./'}, null);
-hold($('bNew'), function(){save();location.href='./?page=new'}, null);
+hold($('bMenu'), function(){save();location.replace('/s/')}, null);
+hold($('bNew'), function(){save();confirmBox(lang==='ru'?'Новая игра? Партия останется в разделе «В процессе».':'New game? This puzzle will stay under In progress.',function(){studio.newGame(restartGame)},t.newGame)}, null);
 hold($('bPause'), function () { showPause(); }, null);
 hold($('bHint'), onHint, null);
 hold($('bWrite'), function () {
@@ -1041,10 +1041,10 @@ function showPause() {
       '<div class="btns" style="margin-top:18px"><button class="pill filled" id="pRes">' + t.resume + '</button><button class="pill acc" id="pAgain" style="margin-top:8px">' + t.again + '</button></div></div>' +
       '<div class="plates"><button class="pill" id="pApk">' + t.apk + '</button><button class="pill" id="pRu">' + t.rustore + '</button></div>' +
       '<div class="plates" style="margin-top:8px"><button class="pill acc" id="pApp">' + t.playApp + '</button></div>';
-    studio.actions($('pRes').closest('.card'), D,g);
+
     $('pRes').onclick = function () { o.remove(); paused = false; startClock(); refresh(); };
     $('pAgain').onclick = function () { confirmBox(t.againQ, function () { o.remove(); restartGame(); }, t.againYes); };
-    $('pApk').onclick = apk; $('pRu').onclick = rustore; $('pApp').onclick = openInGame; wireLang(o, draw1);
+    studio.actions($('pRes').closest('.card'), D,g,restartGame);
   };
   app.appendChild(o); draw1();
 }
@@ -1063,8 +1063,8 @@ function onWon() {
       '<div class="info">' + f(t.counts, g.errors, g.hints) + (SE > 0 ? '<br>' + f(t.seLine, seText(SE)) : '') + '</div>' + ch +
       '<div class="btns"><button class="pill filled" id="wOpen">' + t.open + '</button><div class="two"><button class="pill" id="wApk">' + t.apk + '</button>' +
       '<button class="pill" id="wRu">' + t.rustore + '</button></div></div><div class="note">' + t.apkNote + '</div></div>';
-    studio.actions($('wOpen').closest('.card'), D,g);
-    $('wOpen').onclick = openInGame; $('wApk').onclick = apk; $('wRu').onclick = rustore; wireLang(o, draw1);
+    studio.actions($('wOpen').closest('.card'), D,g,function(){o.remove();restartGame()});
+
   };
   app.appendChild(o); draw1();
 }
@@ -1084,7 +1084,7 @@ function confirmBox(msg, yes, yesLabel) {
   app.appendChild(o); $('cNo').onclick = function () { o.remove(); }; $('cYes').onclick = function () { o.remove(); yes(); };
 }
 function staticTexts() {
-  document.documentElement.lang = lang; document.title = (g.chMs >= 0 ? t.titleChallenge : t.titleShared) + ' · ' + (lang === 'ru' ? 'Судоку' : 'Sudoky');
+  document.documentElement.lang = lang; document.title = studio.local ? levelName()+' · Sudoky' : (g.chMs >= 0 ? t.titleChallenge : t.titleShared) + ' · ' + (lang === 'ru' ? 'Судоку' : 'Sudoky');
   $('bMenu').textContent = t.menu; $('bNew').textContent = t.newGame; $('bPause').textContent = t.pause; $('bWrite').textContent = t.writeAll;
   $('bUndo').textContent = t.undo; $('bRedo').textContent = t.redo;
   if (pendingHint) banner(hintText(pendingHint));
@@ -1093,13 +1093,13 @@ function staticTexts() {
 // ------------------------------------------------------------------ keyboard: 1–9 and the numpad — a short press is a tap, holding is a long press
 var keyTimers = {};
 document.addEventListener('keydown', function (e) {
-  if(!started||paused||g.status)return;var d = /^Digit([1-9])$/.exec(e.code) || /^Numpad([1-9])$/.exec(e.code);
+  if(!started||paused||g.status||app.querySelector("dialog[open],.ov"))return;var d = /^Digit([1-9])$/.exec(e.code) || /^Numpad([1-9])$/.exec(e.code);
   if (d) { e.preventDefault(); if (e.repeat || keyTimers[e.code]) return; var dg = +d[1];
     keyTimers[e.code] = { done: false, t: setTimeout(function () { keyTimers[e.code].done = true; if (ui.mode === MODE_COLOR) return; peekKey(dg); }, 300) }; return; }
   if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); eraserTap(); }
 });
 document.addEventListener('keyup', function (e) {
-  if(!started||paused||g.status)return;var d = /^Digit([1-9])$/.exec(e.code) || /^Numpad([1-9])$/.exec(e.code), k = keyTimers[e.code];
+  if(!started||paused||g.status||app.querySelector("dialog[open],.ov"))return;var d = /^Digit([1-9])$/.exec(e.code) || /^Numpad([1-9])$/.exec(e.code), k = keyTimers[e.code];
   if (!d || !k) return; clearTimeout(k.t); delete keyTimers[e.code];
   if (!k.done) { var dg = +d[1]; if (ui.mode === MODE_COLOR) { if (dg <= 3) colorKey(dg); } else digitKey(dg); }
 });
@@ -1108,8 +1108,9 @@ ui.quick=localStorage.slow!=='1';
 staticTexts(); updateLevelLine(); resize(); refresh(); showStart();
 if(studio.local) $('sPlay').click();
 addEventListener('pagehide',save);
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 document.addEventListener('keydown',e=>{
- if(!started||paused||g.status)return;
+ if(!started||paused||g.status||app.querySelector("dialog[open],.ov"))return;
  let delta={ArrowRight:1,ArrowLeft:-1,ArrowUp:-9,ArrowDown:9}[e.key];
  if(delta){e.preventDefault();ui.sel=ui.sel<0?0:Math.min(80,Math.max(0,ui.sel+delta));ui.chosen=true;clearSel();refresh()}
  if(e.key==='Escape')showPause();
