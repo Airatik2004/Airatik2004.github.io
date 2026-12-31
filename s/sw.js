@@ -1,4 +1,4 @@
-const cache='sudoky-web-220-4';
+const cache='sudoky-web-220-5';
 const paths=['./','index.html','style.css','solver.js','history.js','studio.js','generate.js','sym.js','bank.json','pics.json','en.json','ru.json','train.json','manifest.webmanifest','/icon.png','/favicon.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(cache).then(c=>c.addAll(paths.map(p=>new Request(new URL(p,self.location),{cache:'reload'}))).then(()=>self.skipWaiting()))));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

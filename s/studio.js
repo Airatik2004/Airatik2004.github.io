@@ -46,13 +46,15 @@ async function changeLang(){
  if(u.searchParams.has('lang')){u.searchParams.set('lang',lang);history.replaceState(history.state,'',u)}
  translating=true;
  if(view)await view();else translateGame(lang);
- if(dialog?.reopen){dialog.remove();dialog.reopen()}
  root.querySelectorAll('details').forEach((d,i)=>{if(i<open.length)d.open=open[i]});
- root.querySelectorAll('input,select').forEach((el,i)=>{
- const field=fields[i];if(!field||el.id!==field[0])return;
- if(el.type==='checkbox')el.checked=field[2];else el.value=field[1]
+ const restoreFields=()=>root.querySelectorAll('input,select').forEach((el,i)=>{
+   const field=fields[i];if(!field||el.id!==field[0])return;
+   if(el.type==='checkbox')el.checked=field[2];else el.value=field[1]
  });
+ restoreFields();
+ // Filters rebuild row callbacks, so restore them before binding dialog actions.
  if($('filter'))$('filter').onchange();
+ if(dialog?.reopen){dialog.remove();dialog.reopen();restoreFields()}
  if(generating&&$('progress'))$('progress').textContent=L('Подбираю судоку…','Generating…');
  if(dialog)root.querySelector('dialog[open]')?.scrollTo(0,dialogY);
  const restored=anchor&&$(anchor.id);
@@ -64,7 +66,7 @@ async function changeLang(){
 let goBack;
 function page(title,back=home,render=home){
  translateView=render;
- if(!translating)worker?.terminate();
+ if(!translating){worker?.terminate();worker=null}
  callbacks=[];root.className='hub';document.title=title;document.documentElement.lang=lang;
  goBack=back;
  if(back&&!history.state?.screen){
